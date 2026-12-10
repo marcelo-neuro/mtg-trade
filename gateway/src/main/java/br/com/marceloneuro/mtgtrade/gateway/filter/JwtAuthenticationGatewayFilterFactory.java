@@ -44,7 +44,7 @@ public class JwtAuthenticationGatewayFilterFactory extends AbstractGatewayFilter
 
             ServerHttpRequest requestMutada = exchange.getRequest()
                     .mutate()
-                    // caso um usuário mal intencionado coloque uma header X-User-Id ela vai ser excluída com o .set
+                    // caso um usuário mal-intencionado coloque uma header X-User-Id ela vai ser excluída com o .set
                     .headers(httpHeaders -> httpHeaders.set("X-User-Id", usuario))
                     .build();
 
