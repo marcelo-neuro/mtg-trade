@@ -109,6 +109,7 @@ public class LoteItemInventarioService {
                 itemParaSalvar.setQuantidade(quantidade);
                 itemParaSalvar.setEstado(chaveFisica.estado());
                 itemParaSalvar.setIdioma(chaveFisica.idioma());
+                itemParaSalvar.setReservado(false);
             }
 
             itensParaSalvar.add(itemParaSalvar);
