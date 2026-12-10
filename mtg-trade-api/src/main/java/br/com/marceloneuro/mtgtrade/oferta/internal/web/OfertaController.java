@@ -52,7 +52,7 @@ public class OfertaController {
     }
 
     // Será público no gateway, portanto não precisará do usuário
-    @GetMapping("/{id: 0-9a-fA-F-]{36}}")
+    @GetMapping("/{id:[0-9a-fA-F-]{36}}")
     public ResponseEntity<OfertaResponseDTO> buscarOfertaPorId(@PathVariable("id") String ofertaId) {
         OfertaResponseDTO response = ofertaService.buscarPorId(ofertaId);
 
@@ -72,7 +72,7 @@ public class OfertaController {
     }
 
     // Utiliza PATCH, pois apenas modificamos a flag de status de ATIVA para CANCELADA
-    @PatchMapping("/{id: 0-9a-fA-F-]{36}}/cancelar")
+    @PatchMapping("/{id:[0-9a-fA-F-]{36}}/cancelar")
     public ResponseEntity<OfertaResponseDTO> cancelarOferta(
             @RequestHeader("X-User-Id") String usuarioId,
             @PathVariable("id") String ofertaId
