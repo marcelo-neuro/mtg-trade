@@ -1,13 +1,10 @@
-package br.com.marceloneuro.mtgtrade.inventario.internal.application.service.dto;
+package br.com.marceloneuro.mtgtrade.inventario.api.dto;
 
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
-public record AdicionarItemRequestDTO(
-        @NotBlank(message = "O ID da carta do catálogo é obrigatório.")
-        String cartaCatalogoId,
-
+public record AtualizarItemRequestDTO(
         @NotBlank(message = "O acabamento da carta é obrigatório.")
         String acabamento,
 
@@ -15,7 +12,7 @@ public record AdicionarItemRequestDTO(
         String promo,
 
         @NotNull(message = "A quantidade é obrigatória.")
-        @Min(value = 1, message = "A quantidade mínima para adicionar é 1.")
+        @Min(value = 1, message = "A quantidade não pode ser negativa.")
         Integer quantidade,
 
         @NotBlank(message = "O estado de conservação da carta é obrigatório.")
@@ -23,5 +20,5 @@ public record AdicionarItemRequestDTO(
 
         @NotBlank(message = "O idioma da carta é obrigatório.")
         String idioma
-) implements AtributosFisicosRequest{
+) implements AtributosValidacaoRequest {
 }

@@ -18,8 +18,16 @@ spring:
               predicates:
                   - Path=/api/v1/login, /api/v1/registro
 
+            # ROTAS PÚBLICAS DE LEITURA (Catálogo e vitrine de ofertas)
+            - id: vitrine-publica-get
+              uri: ${MONOLITO_URL}
+              order: 0
+              predicates:
+                - Method=GET
+                - Path=/api/v1/cartas/**, /api/v1/ofertas, /api/v1/ofertas/{id:[0-9a-fA-F-]{36}}
+
             # ROTAS SEGURAS (Autenticação necessária)
-            - id: monolito-service
+            - id: rotas-protegidas-catch-all
               uri: ${MONOLITO_URL}
               order: 1
               predicates:

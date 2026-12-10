@@ -3,10 +3,10 @@ package br.com.marceloneuro.mtgtrade.inventario.internal.application.service;
 import br.com.marceloneuro.mtgtrade.catalogo.api.CatalogoFacade;
 import br.com.marceloneuro.mtgtrade.catalogo.api.dto.CartaCatalogoDTO;
 import br.com.marceloneuro.mtgtrade.catalogo.internal.domain.exception.CartaCatalogoNaoEncontradaException;
-import br.com.marceloneuro.mtgtrade.inventario.internal.application.service.dto.AdicionarItemRequestDTO;
-import br.com.marceloneuro.mtgtrade.inventario.internal.application.service.dto.ItemInventarioResponseDTO;
-import br.com.marceloneuro.mtgtrade.inventario.internal.application.service.dto.LoteItemInventarioRequestDTO;
-import br.com.marceloneuro.mtgtrade.inventario.internal.application.service.dto.LoteItemInventarioResponseDTO;
+import br.com.marceloneuro.mtgtrade.inventario.api.dto.AdicionarItemRequestDTO;
+import br.com.marceloneuro.mtgtrade.inventario.api.dto.ItemInventarioResponseDTO;
+import br.com.marceloneuro.mtgtrade.inventario.api.dto.LoteItemInventarioRequestDTO;
+import br.com.marceloneuro.mtgtrade.inventario.api.dto.LoteItemInventarioResponseDTO;
 import br.com.marceloneuro.mtgtrade.inventario.internal.application.service.validation.ValidadorItemInventario;
 import br.com.marceloneuro.mtgtrade.inventario.internal.domain.Estado;
 import br.com.marceloneuro.mtgtrade.inventario.internal.domain.Idioma;
@@ -109,6 +109,7 @@ public class LoteItemInventarioService {
                 itemParaSalvar.setQuantidade(quantidade);
                 itemParaSalvar.setEstado(chaveFisica.estado());
                 itemParaSalvar.setIdioma(chaveFisica.idioma());
+                itemParaSalvar.setReservado(false);
             }
 
             itensParaSalvar.add(itemParaSalvar);
