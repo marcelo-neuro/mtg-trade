@@ -8,6 +8,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -51,7 +53,9 @@ public class ItemInventarioController {
     @GetMapping
     public ResponseEntity<Page<ItemInventarioResponseDTO>> listarItensUsuario(
             @RequestHeader("X-User-Id") String usuarioId,
-            Pageable pageable) {
+            @PageableDefault(
+                    page = 0, size = 20
+            ) Pageable pageable) {
 
         return ResponseEntity.ok(itemInventarioService.listarItensUsuario(usuarioId, pageable));
     }
