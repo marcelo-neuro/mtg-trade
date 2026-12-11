@@ -8,8 +8,9 @@ O projeto resolve o problema de manter uma coleção física organizada,
 identificando cada carta a partir de um catálogo centralizado e registrando os
 atributos relevantes do exemplar do usuário, como quantidade, idioma,
 acabamento, promoção e estado de conservação. A base atual disponibiliza
-autenticação, gerenciamento de inventário e sincronização do catálogo com o
-Scryfall; o matching entre usuários está previsto para a evolução do produto.
+autenticação, gerenciamento de inventário, sincronização do catálogo com o
+Scryfall e criação e consulta de ofertas de troca. O matchmaking automático
+entre usuários está previsto para a evolução do produto.
 
 ## Sumário
 
@@ -40,7 +41,7 @@ O MTG Trade é organizado como um pequeno ecossistema de serviços:
   públicas e protegidas, valida tokens JWT e encaminha a identidade do usuário
   para a API.
 - **MTG Trade API**: aplicação principal na porta `8080` dentro da rede Docker;
-  concentra as regras de identidade e acesso, catálogo e inventário.
+  concentra as regras de identidade e acesso, catálogo, inventário e ofertas.
 - **PostgreSQL**: banco usado pela API para persistir usuários, cartas
   catalogadas e itens de inventário. A porta `5433` é publicada apenas para
   acesso local ao banco.
@@ -79,6 +80,12 @@ linhas em entidades locais e persiste em lotes.
 - Sincronização incremental do catálogo a partir do bulk data do Scryfall.
 - Inclusão, consulta, atualização e remoção de itens do inventário do usuário.
 - Upsert de exemplares com a mesma carta e os mesmos atributos físicos.
+- Criação de ofertas com itens oferecidos e cartas desejadas, incluindo
+  preferências de acabamento, promoção, idioma e estado mínimo.
+- Reserva de unidades do inventário durante a publicação de uma oferta e
+  liberação das unidades quando o proprietário a cancela.
+- Consulta pública de ofertas ativas e consulta autenticada das ofertas do
+  próprio usuário.
 - Validação de acabamento, promoção, idioma e estado da carta.
 - Respostas padronizadas para erros de domínio e erros de validação.
 
@@ -103,9 +110,10 @@ linhas em entidades locais e persiste em lotes.
 
 ### Separação por contexto
 
-O código da API é separado em contextos de **IAM**, **catálogo** e
-**inventário**, com camadas de domínio, aplicação, infraestrutura e web. O
-catálogo expõe uma fachada própria para reduzir o acoplamento entre contextos.
+O código da API é separado em contextos de **IAM**, **catálogo**,
+**inventário** e **ofertas**, com camadas de domínio, aplicação,
+infraestrutura e web. O catálogo e o inventário expõem fachadas usadas para
+reduzir o acoplamento entre contextos.
 
 ### Segurança no gateway
 
@@ -119,6 +127,15 @@ token antes de encaminhar a requisição.
 O banco possui uma restrição única por usuário, carta e atributos físicos
 (`acabamento`, `tipo_promo`, `estado` e `idioma`). Isso impede duplicidades
 semânticas e permite que a inclusão funcione como upsert.
+
+### Ofertas e reserva do inventário
+
+Uma oferta registra os dados do item oferecido e mantém uma lista de itens
+desejados com seus critérios de troca. Ao criar uma oferta, a API reserva a
+quantidade solicitada no inventário do usuário; itens reservados não podem ser
+modificados ou removidos. O cancelamento só é permitido ao proprietário de
+uma oferta ativa e libera novamente a quantidade reservada. As ofertas
+possuem estados `ATIVA`, `CONCLUIDA` e `CANCELADA`.
 
 ### Sincronização incremental e eficiente
 
@@ -401,6 +418,90 @@ malformadas ou não encontradas são retornadas com
 `encontradaNoCatalogo: false` e podem ser corrigidas antes da chamada ao
 endpoint de lote.
 
+### Gerenciar ofertas
+
+As ofertas permitem publicar um exemplar do inventário em troca de uma ou
+mais cartas desejadas. As rotas de vitrine são públicas; as operações
+associadas à conta exigem `Authorization: Bearer <token>`.
+
+| Método | Rota | Acesso | Finalidade |
+| --- | --- | --- | --- |
+| `POST` | `/api/v1/ofertas` | Autenticado | Criar uma oferta e reservar a quantidade oferecida |
+| `GET` | `/api/v1/ofertas` | Público | Listar ofertas ativas, paginadas |
+| `GET` | `/api/v1/ofertas/{id}` | Público | Consultar uma oferta pelo identificador |
+| `GET` | `/api/v1/ofertas/minhas` | Autenticado | Listar ofertas ativas do usuário autenticado |
+| `PATCH` | `/api/v1/ofertas/{id}/cancelar` | Autenticado | Cancelar uma oferta própria ativa e liberar a reserva |
+
+As listagens usam paginação (`page` e `size`); por padrão, retornam até 20
+ofertas por página, ordenadas pela última modificação em ordem decrescente.
+A criação retorna `201 Created` e um cabeçalho `Location` para a oferta criada.
+
+#### Criar uma oferta
+
+O campo `itemInventarioOfertadoId` identifica o item do inventário do usuário.
+`quantidade` define quantas unidades serão reservadas. Cada item em
+`itensDesejados` identifica a carta de catálogo desejada e os critérios
+aceitáveis para completar a troca. Envie listas vazias de acabamentos ou
+promoções quando qualquer opção for aceita.
+
+```bash
+curl -i -X POST http://localhost:9000/api/v1/ofertas \
+  -H "Authorization: Bearer ${TOKEN}" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "itemInventarioOfertadoId": "uuid-do-item-no-inventario",
+    "quantidade": 1,
+    "itensDesejados": [
+      {
+        "cartaCatalogoId": "uuid-da-carta-desejada",
+        "quantidade": 1,
+        "acabamentosAceitos": [],
+        "promosAceitas": [],
+        "idiomasAceitos": ["EN", "PT"],
+        "estadoMinimo": "NM"
+      }
+    ]
+  }'
+```
+
+Uma oferta retornada inclui o identificador, proprietário, estado, data da
+última modificação, detalhes da carta oferecida e a lista de cartas desejadas.
+Os detalhes de catálogo incluem nome, imagem, sigla da edição e número de
+colecionador.
+
+#### Consultar ofertas
+
+Listar ofertas ativas publicamente:
+
+```bash
+curl 'http://localhost:9000/api/v1/ofertas?page=0&size=20'
+```
+
+Consultar uma oferta específica:
+
+```bash
+curl 'http://localhost:9000/api/v1/ofertas/uuid-da-oferta'
+```
+
+Listar as ofertas ativas da conta autenticada:
+
+```bash
+curl -H "Authorization: Bearer ${TOKEN}" \
+  'http://localhost:9000/api/v1/ofertas/minhas?page=0&size=20'
+```
+
+#### Cancelar uma oferta
+
+O cancelamento altera o estado da oferta ativa para `CANCELADA` e libera a
+quantidade que havia sido reservada no inventário. Apenas o proprietário pode
+cancelar a própria oferta.
+
+```bash
+curl -i -X PATCH \
+  "http://localhost:9000/api/v1/ofertas/uuid-da-oferta/cancelar" \
+  -H "Authorization: Bearer ${TOKEN}"
+```
+
 ## Testes
 
 Execute os testes de cada serviço a partir da raiz:
@@ -442,10 +543,12 @@ plataforma está organizada nos seguintes grandes épicos:
 Os três sprints do inventário foram finalizados, incluindo o CRUD individual,
 o bulk upsert e o fluxo de prévia para importação de coleções.
 
-### Épico 4: Ofertas — Planejado
+### Épico 4: Ofertas — Concluído
 
-- Mecanismo para a criação, edição e cancelamento de propostas de troca entre
-  jogadores.
+- Criação de ofertas com itens oferecidos e critérios para cartas desejadas.
+- Reserva da quantidade ofertada no inventário e liberação no cancelamento.
+- Vitrine pública paginada, consulta de oferta por identificador e listagem
+  das ofertas ativas do usuário.
 
 ### Épico 5: Matchmaking — Planejado
 
@@ -464,6 +567,7 @@ o bulk upsert e o fluxo de prévia para importação de coleções.
 │       ├── main/java/.../iam/          # registro, login e JWT
 │       ├── main/java/.../catalogo/     # catálogo local e integração Scryfall
 │       ├── main/java/.../inventario/   # coleção física do usuário
+│       ├── main/java/.../oferta/       # publicação e consulta de ofertas
 │       └── main/java/.../shared/       # segurança e tratamento transversal
 └── gateway/
     ├── pom.xml
